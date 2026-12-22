@@ -1,0 +1,2 @@
+# Copy to .mvn/maven.config and set your own path. Maven does not expand ${HOME} here.
+-Dmaven.repo.local=/path/to/your/.m2/repository
