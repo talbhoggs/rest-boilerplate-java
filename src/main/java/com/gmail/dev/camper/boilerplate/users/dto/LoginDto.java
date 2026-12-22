@@ -15,5 +15,5 @@ public class LoginDto {
 
   @NotBlank(message = "username must not be blank") @Size(min = 3, max = 20, message = "username must be between 3 and 20 characters") private final String username;
 
-  @NotBlank(message = "password must not be blank") @Size(min = 3, max = 15, message = "password must be between 3 and 20 characters") private final String password;
+  @NotBlank(message = "password must not be blank") @Size(min = 3, max = 20, message = "password must be between 3 and 20 characters") private final String password;
 }
