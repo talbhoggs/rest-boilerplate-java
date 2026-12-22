@@ -17,6 +17,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
+  private final ObjectMapper objectMapper;
+
+  public JwtAuthenticationEntryPoint(ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+  }
+
   @Override
   public void commence(
       HttpServletRequest request,
@@ -37,6 +43,6 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
     response.setStatus(HttpStatus.UNAUTHORIZED.value());
     response.setContentType("application/json");
 
-    new ObjectMapper().writeValue(response.getOutputStream(), errorResponse);
+    objectMapper.writeValue(response.getOutputStream(), errorResponse);
   }
 }

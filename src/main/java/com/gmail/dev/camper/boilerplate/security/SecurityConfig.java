@@ -3,6 +3,7 @@ package com.gmail.dev.camper.boilerplate.security;
 import com.gmail.dev.camper.boilerplate.security.component.CustomAccessDeniedHandler;
 import com.gmail.dev.camper.boilerplate.security.component.JwtAuthenticationEntryPoint;
 import com.gmail.dev.camper.boilerplate.security.jwt.JwtAuthenticationFilter;
+import com.gmail.dev.camper.boilerplate.security.jwt.JwtUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -35,14 +36,14 @@ public class SecurityConfig {
     return new BCryptPasswordEncoder();
   }
 
-  @Bean
-  public JwtAuthenticationFilter jwtAuthenticationFilter() {
-    return new JwtAuthenticationFilter();
-  }
-
   // 4: filter Chain
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity httpSecurity,
+      JwtUtils jwtUtils,
+      JwtAuthenticationEntryPoint entryPoint,
+      CustomAccessDeniedHandler accessDeniedHandler)
+      throws Exception {
 
     return httpSecurity
         .csrf(
@@ -50,7 +51,6 @@ public class SecurityConfig {
                 csrc.disable()) // need to disable this so that we can authenticate Post, Delete etc
         .authorizeHttpRequests(
             authorize -> {
-              authorize.requestMatchers(HttpMethod.POST, "/api/user").permitAll();
               authorize.requestMatchers(HttpMethod.POST, "/register").permitAll();
               authorize.requestMatchers("/login").permitAll();
 
@@ -58,15 +58,14 @@ public class SecurityConfig {
               authorize.anyRequest().authenticated();
             })
         .exceptionHandling(
-            ex ->
-                ex.authenticationEntryPoint(new JwtAuthenticationEntryPoint())
-                    .accessDeniedHandler(new CustomAccessDeniedHandler()))
+            ex -> ex.authenticationEntryPoint(entryPoint).accessDeniedHandler(accessDeniedHandler))
         .sessionManagement(
             session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS) // stateless JWT
             )
         // 5. Add basic auth filter
-        .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(
+            new JwtAuthenticationFilter(jwtUtils), UsernamePasswordAuthenticationFilter.class)
         .build();
 
     // 6. implement custom userdetails service
