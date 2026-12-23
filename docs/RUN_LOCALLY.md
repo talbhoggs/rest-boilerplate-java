@@ -215,6 +215,23 @@ rm -rf docker/mysql/lib docker/mysql/log
 docker compose up -d
 ```
 
+## Rotating the JWT key
+
+Do this if the key has been exposed (for example, it was once committed to git), or on a regular schedule. The app has one key, so a rotation logs everyone out. Tokens last 15 minutes, so this is barely noticeable.
+
+1. Generate a new key: `openssl rand -base64 32`
+2. Store it privately. Locally, paste it after `JWT_SECRET=` in `.env`. On a deployed host, set it in that host's secret store or environment settings. Never put it in the code.
+3. Restart the app with the new value. Locally:
+   ```bash
+   set -a; source .env; set +a
+   ./mvnw spring-boot:run
+   ```
+   If the app runs on more than one server, update all of them and restart them together. Servers with different keys reject each other's tokens.
+4. Check it worked: a token issued before the rotation should now return `401` from `/api/me`, and a fresh login should return a token that returns `200`.
+5. Check other places that might still use the old key: projects copied from this one, and any deployed copy started before the key was moved out of the code.
+
+You don't need to rewrite git history. Once a key has been public, replacing it is the real fix.
+
 ## Running the tests
 
 ```bash

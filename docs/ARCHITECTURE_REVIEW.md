@@ -5,7 +5,7 @@
 | Item | Status |
 |---|---|
 | 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17 | Done |
-| 2 | Partly done: secrets are out of the code, but the old JWT key is still in git history and should be rotated |
+| 2 | Code done: secrets are out of the code and tests use a random key. Still needs you to rotate the live key, because the old one is in git history. Steps: "Rotating the JWT key" in RUN_LOCALLY.md |
 | 18 | Done except cleanup of the package layout (see 19) |
 | 16 | Mostly done: database name, host, port and profile are configurable, and `maven.config` is no longer committed. The package name `com.gmail.dev.camper` and artifact name are still project-specific |
 | 19, 20 | Not started |
