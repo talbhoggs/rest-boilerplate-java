@@ -45,21 +45,37 @@ The file is git-ignored. If you had the old committed file, it keeps working on 
 
 ## Step 3: Set secrets and start MySQL
 
-Secrets are no longer in the code. Create them in your shell (or copy [.env.example](../.env.example) to `.env`, which is git-ignored):
+Secrets are not stored in the code. Create a `.env` file from the template (`.env` is git-ignored):
 
 ```bash
-export DB_USERNAME=root
-export DB_PASSWORD=choose-a-password
-export JWT_SECRET=$(openssl rand -base64 32)
+cp .env.example .env
 ```
 
-The app fails to start if `JWT_SECRET` or `DB_PASSWORD` is missing. Use the same shell for Step 4.
+Edit `.env` and set:
+
+- `DB_PASSWORD`: the MySQL root password. Choose one now, and keep it the same from here on.
+- `JWT_SECRET`: a real key. Generate one with `openssl rand -base64 32` and paste the output after `JWT_SECRET=`. Leave `change-me` in place and the app will not start.
+
+**Important: Docker Compose and Spring Boot read secrets differently.**
+
+- Docker Compose reads `.env` automatically.
+- Spring Boot does **not** read `.env`. It only sees variables exported in the shell you start the app from.
+
+So, in the terminal you will run the app from, load `.env` into the shell:
+
+```bash
+set -a; source .env; set +a
+```
+
+Do this in every new terminal before Step 4. Variables set in another terminal are not visible here, and `source .env` replaces any old value of the same name in this one.
+
+Then start MySQL:
 
 ```bash
 docker compose up -d     # or `docker-compose up -d` if the plugin isn't installed
 ```
 
-If you used the old `password` before, reset the data directory (see "Stopping and resetting"), because MySQL keeps the password it was first created with.
+MySQL reads `DB_PASSWORD` only when it creates an empty data directory. If you change `DB_PASSWORD` after the first start, the database keeps the old password and every login fails with `Access denied`. Reset the data directory to fix that (see "Stopping and resetting").
 
 This starts MySQL 8.4 with database `$DB_NAME` (default `myapp`), root password from `$DB_PASSWORD`, and port 3306. Data is stored in `docker/mysql/lib/`, which is git-ignored.
 
@@ -78,6 +94,15 @@ docker exec -it docker-mysql mysql -uroot -p"$DB_PASSWORD" -e "SHOW DATABASES;"
 You should see your database name (default `myapp`) in the list.
 
 ## Step 4: Start the app
+
+Check that the variables are set in this terminal. The `echo` should print your password, and the app will not start without `JWT_SECRET`:
+
+```bash
+echo "$DB_PASSWORD"
+echo "$JWT_SECRET" | head -c 8; echo
+```
+
+If either is empty, run `set -a; source .env; set +a` again (Step 3).
 
 ```bash
 ./mvnw spring-boot:run
@@ -120,7 +145,7 @@ curl -i -X POST http://localhost:8080/register \
 
 Expected: `202 Accepted` with `data` containing `id`, `username`, `email` and `roles` (`ROLE_USER`). The password is no longer returned.
 
-Constraints: username 3–20 characters, password 3–20 characters , and a valid email.
+Constraints: username 3–20 characters, password 3–20 characters, and a valid email.
 
 ### 5c. Log in and capture the token
 
@@ -215,7 +240,11 @@ export TESTCONTAINERS_RYUK_DISABLED=true
 |---|---|
 | `release version 17 not supported` or other compile errors | Wrong JDK. Redo Step 1. |
 | `Communications link failure` or `Connection refused` | MySQL isn't running or isn't healthy yet. Check `docker compose ps`. |
-| `Access denied for user 'root'` | An old data directory was created with a different password. Reset it (see above). |
+| `Access denied for user 'root'@'172.19.0.1'` (or `localhost`) when starting the app | The app is using a different `DB_PASSWORD` from the one MySQL was created with. In the app's terminal, run `echo "$DB_PASSWORD"` and compare it with `grep '^DB_PASSWORD=' .env`. If they differ, run `set -a; source .env; set +a` and restart. If it's still denied, the database was created with an older password: reset it (see "Stopping and resetting"). |
+| `Access denied for user 'root'` from `docker exec` | Same cause as above. Check `DB_PASSWORD` in that terminal, or reset the data directory if the password changed. |
+| `Could not resolve placeholder 'DB_PASSWORD'` or `'JWT_SECRET'` | The variable isn't set in the terminal you started the app from. Run `set -a; source .env; set +a`. Spring Boot does not read `.env` on its own. |
+| App fails to start with a key or Base64 error, or `JWT_SECRET` is `change-me` | `JWT_SECRET` is still the placeholder. Generate a real one with `openssl rand -base64 32` and put it in `.env`. |
+| `yaml: while parsing a block mapping` from `docker-compose` | Indentation error in [docker-compose.yml](../docker-compose.yml). List items under `volumes:` must line up. |
 | `Port 3306 is already in use` | A local MySQL is running. Stop it, or change the port mapping in [docker-compose.yml](../docker-compose.yml) and the URL in `application.properties`. |
 | `Port 8080 was already in use` | Stop the other process, or run with `--server.port=8081`. |
 | Maven can't find or write the repository | The path in `.mvn/maven.config` doesn't exist on your machine. See Step 2. |
