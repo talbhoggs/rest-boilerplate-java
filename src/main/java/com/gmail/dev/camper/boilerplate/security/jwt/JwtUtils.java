@@ -11,12 +11,20 @@ import java.util.stream.Collectors;
 import javax.crypto.SecretKey;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.stereotype.Component;
 
+@Component
 public class JwtUtils {
 
-  private static String secretKey = "p71KY78zu/IsOh7dq+XkSGmPuFacAmiH6KTUcDZ0DKA=";
+  private final SecretKey key;
+  private final long expirationMs;
 
-  public static String generateToken(User user) {
+  public JwtUtils(JwtProperties properties) {
+    this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(properties.secret()));
+    this.expirationMs = properties.expirationMs();
+  }
+
+  public String generateToken(User user) {
     Map<String, Object> claims = new HashMap<>();
     claims.put(
         "roles",
@@ -26,24 +34,22 @@ public class JwtUtils {
     return Jwts.builder()
         .subject(user.getUsername())
         .claims(claims)
-        .expiration(new Date(System.currentTimeMillis() + 900000))
-        .signWith(signedKeys())
+        .expiration(new Date(System.currentTimeMillis() + expirationMs))
+        .signWith(key)
         .compact();
   }
 
-  public static Claims getClaims(String token) {
-    return Jwts.parser().verifyWith(signedKeys()).build().parseSignedClaims(token).getPayload();
+  public Claims getClaims(String token) {
+    return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
   }
 
-  public static boolean validateToken(String token) {
+  /** Returns the claims if the token is valid and not expired, otherwise null. */
+  public Claims parseIfValid(String token) {
     try {
-      return getClaims(token).getExpiration().after(new Date());
+      Claims claims = getClaims(token);
+      return claims.getExpiration().after(new Date()) ? claims : null;
     } catch (Exception ex) {
-      return false;
+      return null;
     }
-  }
-
-  private static SecretKey signedKeys() {
-    return Keys.hmacShaKeyFor(Decoders.BASE64.decode(secretKey));
   }
 }

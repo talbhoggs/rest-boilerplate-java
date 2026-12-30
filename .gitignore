@@ -36,3 +36,7 @@ build/
 /docker/mysql/lib
 /docker/mysql/log
 /logs
+.env
+
+# machine-specific Maven settings
+.mvn/maven.config

@@ -15,6 +15,13 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CustomAccessDeniedHandler implements AccessDeniedHandler {
+
+  private final ObjectMapper objectMapper;
+
+  public CustomAccessDeniedHandler(ObjectMapper objectMapper) {
+    this.objectMapper = objectMapper;
+  }
+
   @Override
   public void handle(
       HttpServletRequest request,
@@ -35,6 +42,6 @@ public class CustomAccessDeniedHandler implements AccessDeniedHandler {
     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
     response.setContentType("application/json");
 
-    new ObjectMapper().writeValue(response.getOutputStream(), errorResponse);
+    objectMapper.writeValue(response.getOutputStream(), errorResponse);
   }
 }
